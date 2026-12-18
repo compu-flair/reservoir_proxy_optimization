@@ -1,6 +1,6 @@
 # Proxy-based well-rate optimization with Dakota
 
-This repo optimizes well rates with a **proxy (surrogate) model**. Each field is a problem folder under
+This repo optimizes well rates with a **proxy model**. Each field is a problem folder under
 `inputs/`; the Norne case ships in `inputs/norne/`. Dakota fits a kriging proxy of NPV to Flow runs,
 optimizes the proxy, checks the proxy's best plan in Flow, and refits. The initial design is a
 **Latin hypercube** or **Monte Carlo** sample.
