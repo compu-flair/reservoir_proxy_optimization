@@ -1,0 +1,30 @@
+# Proxy-based well-rate optimization with Dakota.
+# Everything that defines the PROBLEM (controls, bounds, starting plan, deck
+# template, NPV code, prices) lives in the problem folder: see its problem.yml.
+# This file holds only the method and machine settings.
+
+problem: inputs/norne              # folder with problem.yml (relative to this repo or absolute)
+
+simulator:
+  command: ["flow", "{deck}", "--output-dir=."]   # {deck} = rendered deck file
+  max_running: 8                   # Flow runs at once in the initial design
+  keep_restart_files: false        # delete *.UNRST after NPV is read (saves disk)
+
+seed: 123
+
+design:
+  sampler: lhs                     # lhs | mc  (Latin hypercube or Monte Carlo)
+  n_initial: 96                    # initial design runs; the kriging proxy
+                                   # needs at least 81 (80 controls + 1)
+
+dakota:
+  ga_population: 100               # soga population on the proxy
+  ga_evaluations: 5000             # proxy evaluations per iteration
+
+stopping:
+  rel_tol: 1.0e-4                  # stop when the best NPV has not improved by
+  patience_runs: 40                # more than rel_tol over this many Flow runs
+  max_flow_runs: 1000              # safety cap only
+
+output_dir: results
+runs_dir: runs

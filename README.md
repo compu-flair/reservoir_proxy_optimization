@@ -1,0 +1,162 @@
+# Proxy-based well-rate optimization with Dakota
+
+This repo optimizes well rates with a **proxy (surrogate) model**. Each field is a problem folder under
+`inputs/`; the Norne case ships in `inputs/norne/`. Dakota fits a kriging proxy of NPV to Flow runs,
+optimizes the proxy, checks the proxy's best plan in Flow, and refits. The initial design is a
+**Latin hypercube** or **Monte Carlo** sample.
+
+## The problem
+
+The problem is read from the folder named by `problem` in `config.yml` (default `inputs/norne`),
+rather than restated here. That folder's `problem.yml` lists its files; for Norne (paths relative to
+`inputs/norne/`):
+
+| Item | Source |
+|---|---|
+| 80 controls (16 wells × 5 two-year intervals), bounds, starting plan | `everest/config_opt1.yml` |
+| Prediction deck | `everest/NORNE_PRED.DATA.tmpl`, rendered with Jinja2 |
+| Restart from history | `data/hist/NORNE_HIST`, step 247 (linked into each run folder) |
+| NPV | the case's own `everest/jobs/npv.py` with `everest/input/prices.yml` (8 % discount rate, t0 = end of history) |
+
+Only these files are used. No Everest optimization is run here; the controls are simply written in
+Everest's `controls:` format.
+
+### Adding a field
+
+Create `inputs/<field>/` with the field's files and a `problem.yml` (copy `inputs/norne/problem.yml`):
+
+| Key | Meaning |
+|---|---|
+| `name` | title used in the report |
+| `controls_config` | YAML file whose `controls:` block gives the controls, bounds and starting plan |
+| `template` | Jinja2 deck template; control values are available as `{{ <control>.<variable> }}` |
+| `deck_name` | the rendered deck is `<deck_name>.DATA`; the simulator command's `{deck}` becomes this |
+| `links` | `{name in run folder: path in the problem folder}`, symlinked into every run folder |
+| `npv_job`, `npv_args` | Python script run in the run folder after the simulator; it must write a file `npv` whose first token is the NPV |
+| `setup` | (optional) command that prepares missing linked inputs, shown if they are missing |
+
+Then set `problem: inputs/<field>` in `config.yml`. The optimizer maximizes the single NPV; Everest
+objective weights and input/output constraints in the controls file are not used.
+
+## The algorithm
+
+`dakota_opt.py` runs Dakota 6.24 in three stages:
+
+1. **Starting plan.** The case's initial guesses are run once (run 0).
+2. **Initial design.** A Dakota `sampling` study of 96 plans over the 80 controls, scaled to [0, 1]:
+   `sample_type lhs` (Latin hypercube, `--sampler lhs`) or `random` (Monte Carlo, `--sampler mc`).
+   8 Flow runs at a time.
+3. **Proxy loop** (`surrogate_based_global`):
+   - fit a Surfpack kriging proxy with a linear trend to all runs so far;
+   - maximize NPV on the proxy with a genetic algorithm (`soga`: population 100, 5,000 proxy
+     evaluations);
+   - run the proxy's best plan in Flow, add it to the training set, refit;
+   - repeat until the stopping rule is met. Each iteration is one Flow run.
+
+The answer is the plan with the highest **simulated** NPV; a proxy prediction never counts.
+
+The Dakota input files are written to `results/<run>/dakota_work/` (`design.in`, `sbgo.in`), next to
+Dakota's outputs and logs, so they can be read and rerun by hand.
+
+### Stopping rule
+
+The run stops when **the best simulated NPV has not improved by more than 10⁻⁴ (relative) over the last
+40 Flow runs**. A cap of 1,000 Flow runs is only a safety net. Dakota's `surrogate_based_global` has no
+convergence test of its own, so `dakota_opt.py` watches the runs and stops Dakota when the rule is met.
+Settings are under `stopping` in `config.yml`.
+
+The window (`patience_runs`) matters: a run stopped too early reports an unfinished optimization. If the
+best-so-far curve in `report.png` is still rising at the end, raise `patience_runs` and rerun. Finished
+Flow runs are reused.
+
+### Why `surrogate_based_global` and not `efficient_global`
+
+Dakota's `efficient_global` is adaptive kriging (EGO): it picks each new plan by expected improvement,
+which uses the proxy's uncertainty as well as its prediction. It searches expected improvement with the
+DIRECT algorithm, which Dakota limits to 64 variables. This case has 80 controls, so `efficient_global`
+stops with an error; this was checked on Dakota 6.16 and 6.24.
+
+`surrogate_based_global` searches the proxy with a genetic algorithm, which has no such limit. For the
+same reason its kriging fit uses `optimization_method = 'local'`: the default global fit also uses DIRECT.
+
+**`surrogate_based_global` vs `efficient_global`.** In short, `surrogate_based_global` is a plain
+"optimize the proxy, check the answer in Flow" loop. `efficient_global` is the more principled method,
+because the proxy's uncertainty decides where to look next. That's also why it would have been the
+better Dakota choice, if not for its 64-variable limit.
+
+## Requirements
+
+- OPM Flow on your `PATH`.
+- Python 3 with `pip install -r requirements.txt`. This installs `itis-dakota`, a pip build of Dakota 6.24
+  that provides the `dakota` command, including for Apple-silicon Macs. That wheel was tested on Linux,
+  not on a Mac. Sandia's own Dakota builds also work: pass `--dakota /path/to/dakota`.
+
+## How to run
+
+```bash
+# 0. Once: run the history that every plan restarts from (the `setup` in problem.yml;
+#    creates inputs/norne/data/hist/)
+(cd inputs/norne/data && flow NORNE_HIST.DATA --output-dir=hist)
+
+# 1. Optimize, from the repo root
+python dakota_opt.py --sampler lhs       # Latin hypercube design
+python dakota_opt.py --sampler mc        # Monte Carlo design
+
+# 2. Report
+python report.py
+```
+
+Options for `dakota_opt.py`:
+- `--seed S` sets the seed for the design and the genetic algorithm (default 123).
+- `--n-initial N` sets the size of the initial design. Use at least 81: the kriging proxy with a linear
+  trend needs one more point than there are controls.
+- `--max-runs N` changes the safety cap.
+- `--tag NAME` names the run. The default is `<sampler>_s<seed>`, e.g. `lhs_s123`.
+- `--dakota PATH` points to a Dakota executable that isn't on `PATH`.
+
+Re-running a command **resumes** it: Flow runs already finished for the same plan are reused.
+
+**Several seeds.** The design and the genetic algorithm are random, so one run can be lucky or unlucky.
+`report.py` groups runs named `<sampler>_s<seed>` and reports mean, min and max best NPV:
+
+```bash
+for s in 123 124 125; do python dakota_opt.py --sampler lhs --seed $s; done
+python report.py
+```
+
+**Reference results.** To show results of another optimizer run elsewhere on the same case next to these,
+pass its output folder: `python report.py --reference <folder>`. `report.py` only reads the `npv` files in
+that folder; it doesn't run anything.
+
+**Test without Flow.** `python dakota_opt.py --mock --n-initial 88 --max-runs 120` runs everything on a
+synthetic objective in a few minutes.
+
+## Outputs
+
+| Path | Content |
+|---|---|
+| `runs/<run>/eval_NNNN/` | one Flow run: the rendered deck, `flow.log`, `npv`, `result.json` |
+| `results/<run>/evaluations.csv` | every Flow run: phase (start/design/sbgo), simulated NPV, best so far, wall time, all 80 controls |
+| `results/<run>/summary.json` | best NPV and its controls, why the run stopped |
+| `results/<run>/dakota_work/` | Dakota's input files, outputs, logs and tabular data |
+| `results/report.md`, `results/report.png` | best simulated NPV per run and per design over seeds, gain over the starting plan, best-so-far curves against Flow runs |
+
+## Files
+
+| File | Role |
+|---|---|
+| `inputs/<field>/` | one problem: `problem.yml`, controls file, deck template, NPV job, prices, field data (`inputs/norne/LICENSE.md` covers the Norne data) |
+| `config.yml` | which problem to run, simulator command, design, Dakota and stopping settings |
+| `dakota_opt.py` | writes the Dakota inputs, runs the three stages, applies the stopping rule |
+| `dakota_driver.py` | the analysis driver Dakota calls for each Flow run |
+| `problem.py` | reads the problem from `problem.yml`; renders the deck, runs the simulator and the NPV job |
+| `report.py` | summary table and plots |
+
+## Notes
+
+- **Wall time.** The proxy loop runs one Flow job per iteration (a limit of `surrogate_based_global`), so
+  it takes longer in wall time than the design stage, which runs 8 at a time.
+- **Failed runs.** A failed Flow run is logged with no NPV and returned to Dakota as NPV = 0, so the
+  proxy treats it as a poor plan. `report.py` counts failed runs.
+- **Disk.** `keep_restart_files: false` deletes each run's `.UNRST` after its NPV is read. The NPV doesn't
+  depend on it.

@@ -1,0 +1,10 @@
+# NPV economics (placeholders). Each entry: field cumulative summary vector -> USD per Sm3,
+# revenue > 0, cost < 0. NPV = sum over report steps of sum_k price_k * increment_k,
+# discounted to the start date at discount_rate per year.
+discount_rate: 0.08
+prices:
+  FOPT: 377.0     # oil, ~60 USD/bbl
+  FGPT: 0.10      # produced gas, ~2.8 USD/MMBtu
+  FWPT: -6.0      # produced-water handling
+  FGIT: -0.12     # injected gas (purchase + compression)
+  FWIT: -6.0      # injected water (treatment + pumping, placeholder)

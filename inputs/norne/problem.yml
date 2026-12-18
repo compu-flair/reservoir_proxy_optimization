@@ -1,0 +1,23 @@
+# Norne well rates: what the optimizer needs to know about this field.
+# Paths are relative to this folder. The controls (names, bounds, starting
+# plan) are read from the `controls:` block of controls_config.
+
+name: Norne well rates
+controls_config: everest/config_opt1.yml
+template: everest/NORNE_PRED.DATA.tmpl   # Jinja2; rendered to <deck_name>.DATA
+deck_name: NORNE_PRED
+
+# Linked into every run folder: {name in run folder: path here}
+links:
+  INCLUDE: data/INCLUDE
+  hist: data/hist
+  input: everest/input
+
+# NPV: run in the run folder after the simulator; must write a file `npv`
+# whose first token is the NPV.
+npv_job: everest/jobs/npv.py
+npv_args: ["-s", "NORNE_PRED", "-p", "input/prices.yml", "-o", "npv",
+           "--start-case", "hist/NORNE_HIST"]
+
+# Shown when a linked folder is missing (run once, from this folder)
+setup: cd data && flow NORNE_HIST.DATA --output-dir=hist

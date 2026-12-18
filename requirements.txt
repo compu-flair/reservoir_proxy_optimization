@@ -1,0 +1,6 @@
+itis-dakota        # Dakota 6.24 as a pip wheel (provides the `dakota` command)
+numpy
+pyyaml
+jinja2
+matplotlib
+resdata            # used by the case's npv.py

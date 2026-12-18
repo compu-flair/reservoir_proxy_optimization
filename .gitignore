@@ -1,0 +1,39 @@
+# Optimization outputs (Flow run folders, results, reports)
+runs/
+results/
+
+# Generated per machine from the problem inputs (see each problem.yml `setup`)
+inputs/*/data/hist/
+
+# Norne: session files of the VFPi tool that built the VFP tables (2012,
+# Windows paths). No deck reads them; VFPI.LOG alone is 3 MB.
+inputs/norne/data/INCLUDE/VFP/VFPI.CMD
+inputs/norne/data/INCLUDE/VFP/VFPI.LOG
+
+# Simulator output, if a deck is ever run in place
+*.UNRST
+*.UNSMRY
+*.SMSPEC
+*.EGRID
+*.INIT
+*.RFT
+*.PRT
+*.DBG
+*.INFOSTEP
+*.OPM_PARSER
+
+# Everest output, if the original Everest setup is run inside a problem folder
+everest_output/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+*.swp

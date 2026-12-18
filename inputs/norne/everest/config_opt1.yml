@@ -1,0 +1,235 @@
+controls:
+- name: prod_bhp
+  type: generic_control
+  min: 60.0
+  max: 250.0
+  perturbation_magnitude: 9.5
+  variables:
+  - name: B_1BH_y1
+    initial_guess: 212.0
+  - name: B_1BH_y2
+    initial_guess: 212.0
+  - name: B_1BH_y3
+    initial_guess: 212.0
+  - name: B_1BH_y4
+    initial_guess: 212.0
+  - name: B_1BH_y5
+    initial_guess: 212.0
+  - name: B_2H_y1
+    initial_guess: 171.0
+  - name: B_2H_y2
+    initial_guess: 171.0
+  - name: B_2H_y3
+    initial_guess: 171.0
+  - name: B_2H_y4
+    initial_guess: 171.0
+  - name: B_2H_y5
+    initial_guess: 171.0
+  - name: B_3H_y1
+    initial_guess: 240.0
+  - name: B_3H_y2
+    initial_guess: 240.0
+  - name: B_3H_y3
+    initial_guess: 240.0
+  - name: B_3H_y4
+    initial_guess: 240.0
+  - name: B_3H_y5
+    initial_guess: 240.0
+  - name: B_4DH_y1
+    initial_guess: 224.0
+  - name: B_4DH_y2
+    initial_guess: 224.0
+  - name: B_4DH_y3
+    initial_guess: 224.0
+  - name: B_4DH_y4
+    initial_guess: 224.0
+  - name: B_4DH_y5
+    initial_guess: 224.0
+  - name: D_1CH_y1
+    initial_guess: 218.0
+  - name: D_1CH_y2
+    initial_guess: 218.0
+  - name: D_1CH_y3
+    initial_guess: 218.0
+  - name: D_1CH_y4
+    initial_guess: 218.0
+  - name: D_1CH_y5
+    initial_guess: 218.0
+  - name: D_2H_y1
+    initial_guess: 166.0
+  - name: D_2H_y2
+    initial_guess: 166.0
+  - name: D_2H_y3
+    initial_guess: 166.0
+  - name: D_2H_y4
+    initial_guess: 166.0
+  - name: D_2H_y5
+    initial_guess: 166.0
+  - name: D_3BH_y1
+    initial_guess: 137.0
+  - name: D_3BH_y2
+    initial_guess: 137.0
+  - name: D_3BH_y3
+    initial_guess: 137.0
+  - name: D_3BH_y4
+    initial_guess: 137.0
+  - name: D_3BH_y5
+    initial_guess: 137.0
+  - name: E_1H_y1
+    initial_guess: 186.0
+  - name: E_1H_y2
+    initial_guess: 186.0
+  - name: E_1H_y3
+    initial_guess: 186.0
+  - name: E_1H_y4
+    initial_guess: 186.0
+  - name: E_1H_y5
+    initial_guess: 186.0
+  - name: E_2AH_y1
+    initial_guess: 188.0
+  - name: E_2AH_y2
+    initial_guess: 188.0
+  - name: E_2AH_y3
+    initial_guess: 188.0
+  - name: E_2AH_y4
+    initial_guess: 188.0
+  - name: E_2AH_y5
+    initial_guess: 188.0
+  - name: E_3CH_y1
+    initial_guess: 238.0
+  - name: E_3CH_y2
+    initial_guess: 238.0
+  - name: E_3CH_y3
+    initial_guess: 238.0
+  - name: E_3CH_y4
+    initial_guess: 238.0
+  - name: E_3CH_y5
+    initial_guess: 238.0
+  - name: K_3H_y1
+    initial_guess: 215.0
+  - name: K_3H_y2
+    initial_guess: 215.0
+  - name: K_3H_y3
+    initial_guess: 215.0
+  - name: K_3H_y4
+    initial_guess: 215.0
+  - name: K_3H_y5
+    initial_guess: 215.0
+- name: inj_rate_C_1H
+  type: generic_control
+  min: 0.0
+  max: 4500000.0
+  perturbation_magnitude: 225000.0
+  variables:
+  - name: y1
+    initial_guess: 225000.0
+  - name: y2
+    initial_guess: 225000.0
+  - name: y3
+    initial_guess: 225000.0
+  - name: y4
+    initial_guess: 225000.0
+  - name: y5
+    initial_guess: 225000.0
+- name: inj_rate_C_3H
+  type: generic_control
+  min: 0.0
+  max: 5500000.0
+  perturbation_magnitude: 275000.0
+  variables:
+  - name: y1
+    initial_guess: 275000.0
+  - name: y2
+    initial_guess: 275000.0
+  - name: y3
+    initial_guess: 275000.0
+  - name: y4
+    initial_guess: 275000.0
+  - name: y5
+    initial_guess: 275000.0
+- name: inj_rate_C_4AH
+  type: generic_control
+  min: 0.0
+  max: 600000.0
+  perturbation_magnitude: 30000.0
+  variables:
+  - name: y1
+    initial_guess: 30000.0
+  - name: y2
+    initial_guess: 30000.0
+  - name: y3
+    initial_guess: 30000.0
+  - name: y4
+    initial_guess: 30000.0
+  - name: y5
+    initial_guess: 30000.0
+- name: inj_rate_F_1H
+  type: generic_control
+  min: 0.0
+  max: 17000.0
+  perturbation_magnitude: 850.0
+  variables:
+  - name: y1
+    initial_guess: 9662.4
+  - name: y2
+    initial_guess: 9662.4
+  - name: y3
+    initial_guess: 9662.4
+  - name: y4
+    initial_guess: 9662.4
+  - name: y5
+    initial_guess: 9662.4
+- name: inj_rate_F_2H
+  type: generic_control
+  min: 0.0
+  max: 10000.0
+  perturbation_magnitude: 500.0
+  variables:
+  - name: y1
+    initial_guess: 4574.6
+  - name: y2
+    initial_guess: 4574.6
+  - name: y3
+    initial_guess: 4574.6
+  - name: y4
+    initial_guess: 4574.6
+  - name: y5
+    initial_guess: 4574.6
+objective_functions:
+- name: npv
+optimization:
+  algorithm: optpp_q_newton
+  perturbation_num: 7
+  speculative: false
+  max_batch_num: 80
+  convergence_tolerance: 0.0001
+model:
+  realizations:
+  - 0
+install_data:
+- source: r{{ configpath }}/../data/INCLUDE
+  target: INCLUDE
+  link: true
+- source: r{{ configpath }}/../data/hist
+  target: hist
+  link: true
+- source: r{{ configpath }}/input
+  target: input
+  link: true
+install_jobs:
+- name: norne_npv
+  executable: r{{ configpath }}/jobs/npv.py
+install_templates:
+- template: r{{ configpath }}/NORNE_PRED.DATA.tmpl
+  output_file: NORNE_PRED.DATA
+forward_model:
+- flow NORNE_PRED
+- norne_npv -s NORNE_PRED -p input/prices.yml -o npv --start-case hist/NORNE_HIST
+simulator:
+  queue_system:
+    name: local
+    max_running: 8
+environment:
+  simulation_folder: simulations
+  output_folder: everest_output/opt1
+  random_seed: 123
