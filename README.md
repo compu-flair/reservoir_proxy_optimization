@@ -76,6 +76,18 @@ which uses the proxy's uncertainty as well as its prediction. It searches expect
 DIRECT algorithm, which Dakota limits to 64 variables. This case has 80 controls, so `efficient_global`
 stops with an error; this was checked on Dakota 6.16 and 6.24.
 
+To see it yourself, `ego_check.py` writes an `efficient_global` input for the same problem (same
+controls, bounds and Flow driver):
+
+```bash
+python ego_check.py
+cd results/ego_check/dakota_work
+dakota -i ego.in -o ego.out
+# Error (NCSUOptimizer): 80 variables specified exceeds NCSU DIRECT limit of 64 variables.
+```
+
+Dakota stops before it runs a single Flow job, so this check needs neither Flow nor the history run.
+
 `surrogate_based_global` searches the proxy with a genetic algorithm, which has no such limit. For the
 same reason its kriging fit uses `optimization_method = 'local'`: the default global fit also uses DIRECT.
 
@@ -88,8 +100,10 @@ better Dakota choice, if not for its 64-variable limit.
 
 - OPM Flow on your `PATH`.
 - Python 3 with `pip install -r requirements.txt`. This installs `itis-dakota`, a pip build of Dakota 6.24
-  that provides the `dakota` command, including for Apple-silicon Macs. That wheel was tested on Linux,
-  not on a Mac. Sandia's own Dakota builds also work: pass `--dakota /path/to/dakota`.
+  that provides the `dakota` command. That wheel was tested on Linux. On macOS (6.24.19), its `dakota`
+  launcher fails: run it with the Python of the environment you installed it in, and make
+  `libpython3.x.dylib` findable under the name `Python` (e.g. a symlink named `Python` in a folder on
+  `DYLD_LIBRARY_PATH`). Sandia's own Dakota builds also work: pass `--dakota /path/to/dakota`.
 
 ## How to run
 
@@ -151,6 +165,7 @@ synthetic objective in a few minutes.
 | `dakota_driver.py` | the analysis driver Dakota calls for each Flow run |
 | `problem.py` | reads the problem from `problem.yml`; renders the deck, runs the simulator and the NPV job |
 | `report.py` | summary table and plots |
+| `ego_check.py` | writes an `efficient_global` (EGO) input for the same problem, to check the 64-variable limit |
 
 ## Notes
 
