@@ -1,9 +1,24 @@
-# Proxy-based well-rate optimization with Dakota
+# Proxy-based optimization with Dakota & OPM Flow 
 
-This repo optimizes well rates with a **proxy model**. Each field is a problem folder under
-`inputs/`; the Norne case ships in `inputs/norne/`. Dakota fits a kriging proxy of NPV to Flow runs,
-optimizes the proxy, checks the proxy's best plan in Flow, and refits. The initial design is a
-**Latin hypercube** or **Monte Carlo** sample.
+**Equivalent to the commercial AI-assisted "proxy-based" optimizers in the market.**
+
+This repo optimizes **any objective** that a simulation run produces, over any set of controls, with a **proxy model**. Dakota fits a kriging proxy of that objective to simulator (OPM Flow) runs, optimizes the proxy, checks the proxy's best plan in the simulator (OPM Flow), and refits. The initial design is a **Latin hypercube** or **Monte Carlo** sample.
+
+Each problem is a folder under `inputs/`. 
+
+**Example: Well-rate optimization** on Norne (`inputs/norne/`, NPV over 80 well-rate controls) is a use; other controls (well settings, schedules, completions) and other objectives (recovery, cumulative oil, a weighted sum, a penalized NPV) are set up the same way: see [Adding a problem](#adding-a-problem).
+
+### How this compares
+
+- **Commercial "AI-assisted optimizers".** The loop here (sample the controls, fit a machine-learning
+  proxy of the objective, optimize the proxy, verify the best plan in the simulator, refit) is close to
+  what commercial vendors sell as AI-assisted or proxy-assisted optimization. This repo does it with
+  open-source tools: Dakota and OPM Flow.
+- **Proxy of the objective, not of the simulator.** The proxy maps the controls directly to the one
+  objective value. It doesn't predict the simulator's outputs (rates, pressures, saturations over time),
+  so it can't stand in for the simulator, and a new objective means new simulator runs and a new proxy.
+  This is different from CompuFlair's surrogate, which is a surrogate of the **simulator** itself: it
+  reproduces the simulator's outputs, so any objective can be computed from it.
 
 ## The problem
 
@@ -21,7 +36,7 @@ rather than restated here. That folder's `problem.yml` lists its files; for Norn
 Only these files are used. No Everest optimization is run here; the controls are simply written in
 Everest's `controls:` format.
 
-### Adding a field
+### Adding a problem
 
 Create `inputs/<field>/` with the field's files and a `problem.yml` (copy `inputs/norne/problem.yml`):
 
@@ -32,11 +47,13 @@ Create `inputs/<field>/` with the field's files and a `problem.yml` (copy `input
 | `template` | Jinja2 deck template; control values are available as `{{ <control>.<variable> }}` |
 | `deck_name` | the rendered deck is `<deck_name>.DATA`; the simulator command's `{deck}` becomes this |
 | `links` | `{name in run folder: path in the problem folder}`, symlinked into every run folder |
-| `npv_job`, `npv_args` | Python script run in the run folder after the simulator; it must write a file `npv` whose first token is the NPV |
+| `npv_job`, `npv_args` | the objective: a Python script run in the run folder after the simulator; it must write a file `npv` whose first token is the objective value. The names say NPV because of the Norne case, but any number works |
 | `setup` | (optional) command that prepares missing linked inputs, shown if they are missing |
 
-Then set `problem: inputs/<field>` in `config.yml`. The optimizer maximizes the single NPV; Everest
-objective weights and input/output constraints in the controls file are not used.
+Then set `problem: inputs/<field>` in `config.yml`. The optimizer **maximizes** the single number the
+objective script writes; to minimize something, write its negative. Everest objective weights and
+input/output constraints in the controls file are not used: put a weighting or a penalty in the
+objective script instead.
 
 ## The algorithm
 
@@ -175,3 +192,14 @@ synthetic objective in a few minutes.
   proxy treats it as a poor plan. `report.py` counts failed runs.
 - **Disk.** `keep_restart_files: false` deletes each run's `.UNRST` after its NPV is read. The NPV doesn't
   depend on it.
+
+## Acknowledgments
+
+This repo is a thin layer over two open-source projects, which do the real work:
+
+- **[Dakota](https://dakota.sandia.gov)**, developed at **Sandia National Laboratories**, provides the
+  sampling designs, the Surfpack kriging proxy and the proxy-based optimization loop.
+- **[OPM Flow](https://opm-project.org)**, the reservoir simulator of the Open Porous Media (OPM)
+  initiative, developed with major support from **Equinor**, runs every plan.
+
+The Norne field data was released by Equinor and its partners; see `inputs/norne/LICENSE.md`.
