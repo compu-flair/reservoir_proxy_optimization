@@ -2,8 +2,8 @@
 """Problem definition and one simulator run -> NPV.
 
 Shared by dakota_opt.py and dakota_driver.py. Everything that defines the
-problem is read from the problem folder named by `problem` in config.yml
-(default inputs/norne), through its problem.yml:
+problem is read from the problem folder named by `problem` in the config
+(e.g. inputs/norne_well_rates/config.yml), through its problem.yml:
   - controls, bounds, starting plan: the `controls:` block of controls_config
   - prediction deck:                  template (Jinja2), rendered to deck_name.DATA
   - NPV:                              npv_job run with npv_args in the run folder

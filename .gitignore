@@ -7,8 +7,8 @@ inputs/*/data/hist/
 
 # Norne: session files of the VFPi tool that built the VFP tables (2012,
 # Windows paths). No deck reads them; VFPI.LOG alone is 3 MB.
-inputs/norne/data/INCLUDE/VFP/VFPI.CMD
-inputs/norne/data/INCLUDE/VFP/VFPI.LOG
+inputs/norne_well_rates/data/INCLUDE/VFP/VFPI.CMD
+inputs/norne_well_rates/data/INCLUDE/VFP/VFPI.LOG
 
 # Simulator output, if a deck is ever run in place
 *.UNRST

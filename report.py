@@ -13,9 +13,9 @@ for run folders holding the rendered deck and the npv file written by the NPV jo
 Writes results/report.md and results/report.png.
 
 Usage
-  python report.py
-  python report.py --runs lhs_s123 mc_s123
-  python report.py --reference /path/to/everest_output/opt1
+  python report.py -c inputs/norne_well_rates/config.yml
+  python report.py -c inputs/norne_well_rates/config.yml --runs lhs_s123 mc_s123
+  python report.py -c inputs/norne_well_rates/config.yml --reference /path/to/everest_output/opt1
 """
 import argparse
 import csv
@@ -70,15 +70,16 @@ def label(tag):
 
 
 def main():
-    cfg = yaml.safe_load(open(HERE / "config.yml"))
-    prob = Problem(cfg)
-
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("-c", "--config", required=True,
+                    help="the problem's config, e.g. inputs/norne_well_rates/config.yml")
     ap.add_argument("--runs", nargs="*", help="result tags under results/ (default: all)")
     ap.add_argument("--reference", nargs="*", default=[],
                     help="output folders of another optimizer, shown for reference")
     a = ap.parse_args()
+    cfg = yaml.safe_load(open(a.config))
+    prob = Problem(cfg)
 
     res_root = HERE / cfg["output_dir"]
     res_root.mkdir(exist_ok=True)

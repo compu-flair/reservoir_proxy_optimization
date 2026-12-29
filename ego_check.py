@@ -13,11 +13,13 @@ Dakota stops with an error before it runs a single Flow job:
                          of 64 variables.
 
 Usage, from the repo root
-  python ego_check.py               # writes results/ego_check/dakota_work/ego.in
+  python ego_check.py -c inputs/norne_well_rates/config.yml
+      # writes results/ego_check/dakota_work/ego.in
   cd results/ego_check/dakota_work
   dakota -i ego.in -o ego.out
 
-  python ego_check.py --mock        # same, with a synthetic NPV instead of Flow
+  python ego_check.py -c inputs/norne_well_rates/config.yml --mock
+      # same, with a synthetic NPV instead of Flow
 
 ego.in uses relative paths only. Run Dakota from its folder (dakota_work/),
 with a `python` on PATH that has this repo's requirements.
@@ -38,7 +40,8 @@ from problem import Problem    # noqa: E402
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("-c", "--config", default=str(HERE / "config.yml"))
+    ap.add_argument("-c", "--config", required=True,
+                    help="the problem's config, e.g. inputs/norne_well_rates/config.yml")
     ap.add_argument("--seed", type=int, default=123)
     ap.add_argument("--mock", action="store_true",
                     help="synthetic NPV instead of Flow (no simulator needed)")

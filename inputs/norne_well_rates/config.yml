@@ -3,7 +3,7 @@
 # template, NPV code, prices) lives in the problem folder: see its problem.yml.
 # This file holds only the method and machine settings.
 
-problem: inputs/norne              # folder with problem.yml (relative to this repo or absolute)
+problem: inputs/norne_well_rates   # folder with problem.yml (relative to this repo or absolute)
 
 simulator:
   command: ["flow", "{deck}", "--output-dir=."]   # {deck} = rendered deck file

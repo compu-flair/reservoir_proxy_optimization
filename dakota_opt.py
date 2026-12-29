@@ -19,9 +19,10 @@ stops Dakota when the rule is met; stopping.max_flow_runs caps the run.
 Controls are scaled to 0..1 inside Dakota.
 
 Usage
-  python dakota_opt.py --sampler lhs
-  python dakota_opt.py --sampler mc
-  python dakota_opt.py --mock --n-initial 88 --max-runs 120   # test, no Flow
+  python dakota_opt.py -c inputs/norne_well_rates/config.yml --sampler lhs
+  python dakota_opt.py -c inputs/norne_well_rates/config.yml --sampler mc
+  python dakota_opt.py -c inputs/norne_well_rates/config.yml --mock --n-initial 88 --max-runs 120
+      # the last one is a test, no Flow
 Needs a `dakota` executable on PATH (pip install itis-dakota) or --dakota.
 """
 import argparse
@@ -89,7 +90,8 @@ responses
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("-c", "--config", default=str(HERE / "config.yml"))
+    ap.add_argument("-c", "--config", required=True,
+                    help="the problem's config, e.g. inputs/norne_well_rates/config.yml")
     ap.add_argument("--sampler", choices=["lhs", "mc"])
     ap.add_argument("--max-runs", type=int, help="safety cap on Flow runs")
     ap.add_argument("--n-initial", type=int)

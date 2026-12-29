@@ -6,7 +6,7 @@ This repo optimizes **any objective** that a simulation run produces, over any s
 
 Each problem is a folder under `inputs/`. 
 
-**Example: Well-rate optimization** on Norne (`inputs/norne/`, NPV over 80 well-rate controls) is a use; other controls (well settings, schedules, completions) and other objectives (recovery, cumulative oil, a weighted sum, a penalized NPV) are set up the same way: see [Adding a problem](#adding-a-problem).
+**Example: Well-rate optimization** on Norne (`inputs/norne_well_rates/`, NPV over 80 well-rate controls) is a use; other controls (well settings, schedules, completions) and other objectives (recovery, cumulative oil, a weighted sum, a penalized NPV) are set up the same way: see [Adding a problem](#adding-a-problem).
 
 ### How this compares
 
@@ -22,9 +22,9 @@ Each problem is a folder under `inputs/`.
 
 ## The problem
 
-The problem is read from the folder named by `problem` in `config.yml` (default `inputs/norne`),
-rather than restated here. That folder's `problem.yml` lists its files; for Norne (paths relative to
-`inputs/norne/`):
+The problem is read from the folder named by `problem` in the config passed with `-c`
+(for Norne, `inputs/norne_well_rates/config.yml`), rather than restated here. That folder's `problem.yml`
+lists its files; for Norne (paths relative to `inputs/norne_well_rates/`):
 
 | Item | Source |
 |---|---|
@@ -38,7 +38,7 @@ Everest's `controls:` format.
 
 ### Adding a problem
 
-Create `inputs/<field>/` with the field's files and a `problem.yml` (copy `inputs/norne/problem.yml`):
+Create `inputs/<field>/` with the field's files and a `problem.yml` (copy `inputs/norne_well_rates/problem.yml`):
 
 | Key | Meaning |
 |---|---|
@@ -50,8 +50,11 @@ Create `inputs/<field>/` with the field's files and a `problem.yml` (copy `input
 | `npv_job`, `npv_args` | the objective: a Python script run in the run folder after the simulator; it must write a file `npv` whose first token is the objective value. The names say NPV because of the Norne case, but any number works |
 | `setup` | (optional) command that prepares missing linked inputs, shown if they are missing |
 
-Then set `problem: inputs/<field>` in `config.yml`. The optimizer **maximizes** the single number the
-objective script writes; to minimize something, write its negative. Everest objective weights and
+Then copy `inputs/norne_well_rates/config.yml` to `inputs/<field>/config.yml`, set `problem: inputs/<field>` in it, and
+give it its own `output_dir` and `runs_dir` (e.g. `results/<field>`, `runs/<field>`), because run names repeat
+across problems. These paths are relative to the repo root. Pass the config with `-c`.
+
+The optimizer **maximizes** the single number the objective script writes; to minimize something, write its negative. Everest objective weights and
 input/output constraints in the controls file are not used: put a weighting or a penalty in the
 objective script instead.
 
@@ -80,7 +83,7 @@ Dakota's outputs and logs, so they can be read and rerun by hand.
 The run stops when **the best simulated NPV has not improved by more than 10⁻⁴ (relative) over the last
 40 Flow runs**. A cap of 1,000 Flow runs is only a safety net. Dakota's `surrogate_based_global` has no
 convergence test of its own, so `dakota_opt.py` watches the runs and stops Dakota when the rule is met.
-Settings are under `stopping` in `config.yml`.
+Settings are under `stopping` in the problem's `config.yml`.
 
 The window (`patience_runs`) matters: a run stopped too early reports an unfinished optimization. If the
 best-so-far curve in `report.png` is still rising at the end, raise `patience_runs` and rerun. Finished
@@ -97,7 +100,7 @@ To see it yourself, `ego_check.py` writes an `efficient_global` input for the sa
 controls, bounds and Flow driver):
 
 ```bash
-python ego_check.py
+python ego_check.py -c inputs/norne_well_rates/config.yml
 cd results/ego_check/dakota_work
 dakota -i ego.in -o ego.out
 # Error (NCSUOptimizer): 80 variables specified exceeds NCSU DIRECT limit of 64 variables.
@@ -126,18 +129,19 @@ better Dakota choice, if not for its 64-variable limit.
 
 ```bash
 # 0. Once: run the history that every plan restarts from (the `setup` in problem.yml;
-#    creates inputs/norne/data/hist/)
-(cd inputs/norne/data && flow NORNE_HIST.DATA --output-dir=hist)
+#    creates inputs/norne_well_rates/data/hist/)
+(cd inputs/norne_well_rates/data && flow NORNE_HIST.DATA --output-dir=hist)
 
 # 1. Optimize, from the repo root
-python dakota_opt.py --sampler lhs       # Latin hypercube design
-python dakota_opt.py --sampler mc        # Monte Carlo design
+python dakota_opt.py -c inputs/norne_well_rates/config.yml --sampler lhs       # Latin hypercube design
+python dakota_opt.py -c inputs/norne_well_rates/config.yml --sampler mc        # Monte Carlo design
 
 # 2. Report
-python report.py
+python report.py -c inputs/norne_well_rates/config.yml
 ```
 
 Options for `dakota_opt.py`:
+- `-c FILE` selects the problem's config (required, also for `report.py` and `ego_check.py`).
 - `--seed S` sets the seed for the design and the genetic algorithm (default 123).
 - `--n-initial N` sets the size of the initial design. Use at least 81: the kriging proxy with a linear
   trend needs one more point than there are controls.
@@ -151,15 +155,15 @@ Re-running a command **resumes** it: Flow runs already finished for the same pla
 `report.py` groups runs named `<sampler>_s<seed>` and reports mean, min and max best NPV:
 
 ```bash
-for s in 123 124 125; do python dakota_opt.py --sampler lhs --seed $s; done
-python report.py
+for s in 123 124 125; do python dakota_opt.py -c inputs/norne_well_rates/config.yml --sampler lhs --seed $s; done
+python report.py -c inputs/norne_well_rates/config.yml
 ```
 
 **Reference results.** To show results of another optimizer run elsewhere on the same case next to these,
-pass its output folder: `python report.py --reference <folder>`. `report.py` only reads the `npv` files in
+pass its output folder: `python report.py -c inputs/norne_well_rates/config.yml --reference <folder>`. `report.py` only reads the `npv` files in
 that folder; it doesn't run anything.
 
-**Test without Flow.** `python dakota_opt.py --mock --n-initial 88 --max-runs 120` runs everything on a
+**Test without Flow.** `python dakota_opt.py -c inputs/norne_well_rates/config.yml --mock --n-initial 88 --max-runs 120` runs everything on a
 synthetic objective in a few minutes.
 
 ## Outputs
@@ -176,8 +180,8 @@ synthetic objective in a few minutes.
 
 | File | Role |
 |---|---|
-| `inputs/<field>/` | one problem: `problem.yml`, controls file, deck template, NPV job, prices, field data (`inputs/norne/LICENSE.md` covers the Norne data) |
-| `config.yml` | which problem to run, simulator command, design, Dakota and stopping settings |
+| `inputs/<field>/` | one problem: `problem.yml`, controls file, deck template, NPV job, prices, field data (`inputs/norne_well_rates/LICENSE.md` covers the Norne data) |
+| `inputs/<field>/config.yml` | how to run that problem, passed with `-c`: problem folder to run, simulator command, design, Dakota and stopping settings |
 | `dakota_opt.py` | writes the Dakota inputs, runs the three stages, applies the stopping rule |
 | `dakota_driver.py` | the analysis driver Dakota calls for each Flow run |
 | `problem.py` | reads the problem from `problem.yml`; renders the deck, runs the simulator and the NPV job |
@@ -202,4 +206,4 @@ This repo is a thin layer over two open-source projects, which do the real work:
 - **[OPM Flow](https://opm-project.org)**, the reservoir simulator of the Open Porous Media (OPM)
   initiative, developed with major support from **Equinor**, runs every plan.
 
-The Norne field data was released by Equinor and its partners; see `inputs/norne/LICENSE.md`.
+The Norne field data was released by Equinor and its partners; see `inputs/norne_well_rates/LICENSE.md`.

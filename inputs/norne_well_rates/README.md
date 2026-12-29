@@ -50,7 +50,7 @@ Everest's default gradient-based optimizer, `optpp_q_newton` (a quasi-Newton met
 ## Folder layout
 
 ```
-1_norne_well_rates/
+norne_well_rates/
 ├── data/
 │   ├── NORNE_HIST.DATA         history deck
 │   └── INCLUDE/                grid, faults, rock, fluid, VFP tables, history schedule
@@ -100,7 +100,7 @@ and Everest on its servers. Nothing needs to be installed.
 **Anyone with a record of working in the oil and gas industry can use the platform for free. If interested, please send your gmail address (that you need to sign-in and to setup google cloud) in a LinkedIn DM to the following account.**
 LinkedIn account: https://www.linkedin.com/in/ardavan-borzou/
 
-**1. Upload the case.** Sign in, then upload the whole `1_norne_well_rates` folder with the folder button (📁).
+**1. Upload the case.** Sign in, then upload the whole `norne_well_rates` folder with the folder button (📁).
 Leave out `data/hist/` and `everest/everest_output/` if you have them: the app makes its own.
 
 **2. Ask the assistant to reproduce the optimization**, for example:
