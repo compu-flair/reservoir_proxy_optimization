@@ -7,6 +7,9 @@ problem is read from the problem folder named by `problem` in the config
   - controls, bounds, starting plan: the `controls:` block of controls_config
   - prediction deck:                  template (Jinja2), rendered to deck_name.DATA
   - NPV:                              npv_job run with npv_args in the run folder
+A problem with its own forward model names it as run_job instead of template and
+npv_job: it reads the controls from <control>.json files, as in Everest, runs the
+simulator itself and writes the file npv.
 """
 import shutil
 import subprocess
@@ -63,15 +66,16 @@ class Problem:
 # ---------------------------------------------------------------------------
 class Evaluator:
     def __init__(self, cfg, prob, mock=False):
-        import jinja2
-
         self.cfg, self.prob, self.mock = cfg, prob, mock
         s = prob.spec
-        self.template = jinja2.Template(
-            open(prob.dir / s["template"]).read(),
-            undefined=jinja2.StrictUndefined,
-        )
-        self.npv_job = prob.dir / s["npv_job"]
+        self.run_job = prob.dir / s["run_job"] if s.get("run_job") else None
+        if self.run_job is None:
+            import jinja2
+            self.template = jinja2.Template(
+                open(prob.dir / s["template"]).read(),
+                undefined=jinja2.StrictUndefined,
+            )
+            self.npv_job = prob.dir / s["npv_job"]
         self.links = {k: prob.dir / v for k, v in s.get("links", {}).items()}
         self.deck = f"{s['deck_name']}.DATA"
         self.command = [a.replace("{deck}", self.deck)
@@ -122,12 +126,21 @@ class Evaluator:
             dst = rdir / name
             if not dst.exists():
                 dst.symlink_to(src)
-        (rdir / self.deck).write_text(self.template.render(**self.prob.context(x)))
-        with open(rdir / "flow.log", "w") as log:
-            subprocess.run(self.command, cwd=rdir,
-                           stdout=log, stderr=subprocess.STDOUT, check=True)
-        subprocess.run([sys.executable, str(self.npv_job)] + s.get("npv_args", []),
-                       cwd=rdir, check=True, capture_output=True)
+        if self.run_job:
+            for grp, vals in self.prob.context(x).items():
+                (rdir / f"{grp}.json").write_text(json.dumps(vals))
+            args = [a.replace("{simulator}", self.command[0])
+                    for a in s.get("run_args", [])]
+            with open(rdir / "run_job.log", "w") as log:
+                subprocess.run([sys.executable, str(self.run_job)] + args, cwd=rdir,
+                               stdout=log, stderr=subprocess.STDOUT, check=True)
+        else:
+            (rdir / self.deck).write_text(self.template.render(**self.prob.context(x)))
+            with open(rdir / "flow.log", "w") as log:
+                subprocess.run(self.command, cwd=rdir,
+                               stdout=log, stderr=subprocess.STDOUT, check=True)
+            subprocess.run([sys.executable, str(self.npv_job)] + s.get("npv_args", []),
+                           cwd=rdir, check=True, capture_output=True)
         npv = float((rdir / "npv").read_text().split()[0])
         if not self.cfg["simulator"].get("keep_restart_files", True):
             for f in rdir.glob("*.UNRST"):

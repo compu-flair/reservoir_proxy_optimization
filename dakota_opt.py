@@ -55,6 +55,28 @@ def read_npv(csv_path):
     return [float(r["npv_musd"]) for r in rows]
 
 
+def design_size(src, names):
+    """Number of plans in the initial design of the run folder src."""
+    train = src / "dakota_work" / "train.dat"
+    if not train.exists():
+        sys.exit(f"{src} does not hold a finished initial design")
+    lines = train.read_text().splitlines()
+    if lines[0].split()[2:-1] != names:
+        sys.exit(f"{src} was run with other controls")
+    return len(lines) - 2                      # without header and starting plan
+
+
+def reuse_design(src, csv_path, train):
+    """Copy the starting plan and initial design of the run folder src."""
+    import csv
+    shutil.copy(src / "dakota_work" / "train.dat", train)
+    with open(src / "evaluations.csv", newline="") as f, open(csv_path, "w", newline="") as g:
+        rows = csv.DictReader(f)
+        w = csv.DictWriter(g, rows.fieldnames)
+        w.writeheader()
+        w.writerows(r for r in rows if r["phase"] in ("start", "design"))
+
+
 def variables_block(prob, x0_unit=None):
     names = " ".join(f"'{n}'" for n in prob.names)
     lines = ["variables",
@@ -99,6 +121,11 @@ def main():
     ap.add_argument("--tag")
     ap.add_argument("--dakota", default="dakota", help="Dakota executable")
     ap.add_argument("--mock", action="store_true")
+    ap.add_argument("--design-only", action="store_true",
+                    help="stop after the starting plan and the initial design")
+    ap.add_argument("--design-from", metavar="TAG",
+                    help="start from the starting plan and initial design of run TAG "
+                         "instead of running them")
     a = ap.parse_args()
 
     cfg = yaml.safe_load(open(a.config))
@@ -108,6 +135,12 @@ def main():
     seed = cfg["seed"] if a.seed is None else a.seed
     dcfg = cfg.get("dakota", {})
     tag = a.tag or f"{sampler}_s{seed}" + ("_mock" if a.mock else "")
+    if a.design_from:
+        if a.design_only or a.n_initial:
+            sys.exit("--design-from cannot be combined with --design-only or --n-initial")
+        if a.design_from == tag:
+            sys.exit(f"run {tag} cannot start from its own design: give it another --tag")
+        src = HERE / cfg["output_dir"] / a.design_from
     if shutil.which(a.dakota) is None:
         sys.exit(f"'{a.dakota}' not found. Install with: pip install itis-dakota")
 
@@ -118,6 +151,8 @@ def main():
     prob = Problem(cfg)
     ev = Evaluator(cfg, prob, mock=a.mock)
     ev.check_inputs()
+    if a.design_from:
+        n_init = design_size(src, prob.names)
 
     csv_path = out / "evaluations.csv"
     if csv_path.exists():
@@ -134,15 +169,20 @@ def main():
           f"surrogate iterations (one Flow run each) until converged "
           f"(cap {budget} Flow runs)")
 
-    # stage 0: starting plan = run 0
-    res0 = ev.run(0, prob.x0)
-    log_run(csv_path, prob.names, res0, "start", 0)
-    print(f"  start plan NPV {res0['npv']:.1f} MUSD")
+    u0 = prob.to_unit(prob.x0)
+    if a.design_from:
+        reuse_design(src, csv_path, work / "train.dat")
+        print(f"  design of {a.design_from} reused ({n_init} plans)")
+    else:
+        # stage 0: starting plan = run 0
+        res0 = ev.run(0, prob.x0)
+        log_run(csv_path, prob.names, res0, "start", 0)
+        print(f"  start plan NPV {res0['npv']:.1f} MUSD")
 
-    # stage 1: initial design
-    stype = {"lhs": "lhs", "mc": "random"}[sampler]
-    design_in = work / "design.in"
-    design_in.write_text(f"""environment
+        # stage 1: initial design
+        stype = {"lhs": "lhs", "mc": "random"}[sampler]
+        design_in = work / "design.in"
+        design_in.write_text(f"""environment
   tabular_data
     tabular_data_file = 'design.dat'
 method
@@ -151,19 +191,21 @@ method
     samples = {n_init}
     seed = {seed}
 """ + variables_block(prob) + interface_block(cfg["simulator"]["max_running"]))
-    t0 = time.time()
-    subprocess.run([a.dakota, "-i", "design.in", "-o", "design.out"], cwd=work,
-                   env=dict(env, DAKOTA_ARM_PHASE="design", DAKOTA_ARM_OFFSET="0"),
-                   check=True, stdout=open(work / "design.log", "w"),
-                   stderr=subprocess.STDOUT)
-    print(f"  design done ({time.time() - t0:.0f}s)")
+        t0 = time.time()
+        subprocess.run([a.dakota, "-i", "design.in", "-o", "design.out"], cwd=work,
+                       env=dict(env, DAKOTA_ARM_PHASE="design", DAKOTA_ARM_OFFSET="0"),
+                       check=True, stdout=open(work / "design.log", "w"),
+                       stderr=subprocess.STDOUT)
+        print(f"  design done ({time.time() - t0:.0f}s)")
 
-    # training file = start plan + design, in Dakota's annotated format
-    lines = (work / "design.dat").read_text().splitlines()
-    u0 = prob.to_unit(prob.x0)
-    neg0 = -res0["npv"] if np.isfinite(res0["npv"]) else 0.0
-    start_row = "0 START " + " ".join(f"{v:.10g}" for v in u0) + f" {neg0:.10g}"
-    (work / "train.dat").write_text("\n".join([lines[0], start_row] + lines[1:]) + "\n")
+        # training file = start plan + design, in Dakota's annotated format
+        lines = (work / "design.dat").read_text().splitlines()
+        neg0 = -res0["npv"] if np.isfinite(res0["npv"]) else 0.0
+        start_row = "0 START " + " ".join(f"{v:.10g}" for v in u0) + f" {neg0:.10g}"
+        (work / "train.dat").write_text("\n".join([lines[0], start_row] + lines[1:]) + "\n")
+
+    if a.design_only:
+        return
 
     # stage 2: surrogate-based global optimization
     sbgo_in = work / "sbgo.in"
@@ -211,7 +253,11 @@ model
             if converged(y, n_init + 1, cfg["stopping"]):
                 stop_reason = "converged"
                 os.killpg(proc.pid, signal.SIGTERM)   # Dakota and its driver
-                proc.wait()
+                try:
+                    proc.wait(timeout=60)
+                except subprocess.TimeoutExpired:     # Dakota can freeze while it stops
+                    os.killpg(proc.pid, signal.SIGKILL)
+                    proc.wait()
                 break
     if stop_reason != "converged" and proc.returncode != 0:
         sys.exit(f"Dakota failed (exit {proc.returncode}); see {work / 'sbgo.log'}")

@@ -48,6 +48,7 @@ Create `inputs/<field>/` with the field's files and a `problem.yml` (copy `input
 | `deck_name` | the rendered deck is `<deck_name>.DATA`; the simulator command's `{deck}` becomes this |
 | `links` | `{name in run folder: path in the problem folder}`, symlinked into every run folder |
 | `npv_job`, `npv_args` | the objective: a Python script run in the run folder after the simulator; it must write a file `npv` whose first token is the objective value. The names say NPV because of the Norne case, but any number works |
+| `run_job`, `run_args` | instead of `template`, `npv_job` and `npv_args`, for a problem with its own forward model: a Python script that reads the controls from `<control>.json` files in the run folder, as in Everest, runs the simulator and writes `npv`. `{simulator}` in `run_args` becomes the simulator in the config |
 | `setup` | (optional) command that prepares missing linked inputs, shown if they are missing |
 
 Then copy `inputs/norne_well_rates/config.yml` to `inputs/<field>/config.yml`, set `problem: inputs/<field>` in it, and
@@ -147,6 +148,8 @@ Options for `dakota_opt.py`:
   trend needs one more point than there are controls.
 - `--max-runs N` changes the safety cap.
 - `--tag NAME` names the run. The default is `<sampler>_s<seed>`, e.g. `lhs_s123`.
+- `--design-only` stops after the starting plan and the initial design.
+- `--design-from TAG` starts from the starting plan and initial design of run `TAG` instead of running them.
 - `--dakota PATH` points to a Dakota executable that isn't on `PATH`.
 
 Re-running a command **resumes** it: Flow runs already finished for the same plan are reused.
@@ -157,6 +160,14 @@ Re-running a command **resumes** it: Flow runs already finished for the same pla
 ```bash
 for s in 123 124 125; do python dakota_opt.py -c inputs/norne_well_rates/config.yml --sampler lhs --seed $s; done
 python report.py -c inputs/norne_well_rates/config.yml
+```
+
+**One design for several seeds.** Seeds can also share one initial design, so that they differ only in the genetic algorithm. This
+saves the Flow runs of the other designs:
+
+```bash
+python dakota_opt.py -c inputs/norne_well_rates/config.yml --sampler lhs --design-only --tag design
+for s in 123 124 125; do python dakota_opt.py -c inputs/norne_well_rates/config.yml --seed $s --design-from design; done
 ```
 
 **Reference results.** To show results of another optimizer run elsewhere on the same case next to these,
