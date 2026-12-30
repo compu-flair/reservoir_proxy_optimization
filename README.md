@@ -17,8 +17,6 @@ Each problem is a folder under `inputs/`.
 - **Proxy of the objective, not of the simulator.** The proxy maps the controls directly to the one
   objective value. It doesn't predict the simulator's outputs (rates, pressures, saturations over time),
   so it can't stand in for the simulator, and a new objective means new simulator runs and a new proxy.
-  This is different from CompuFlair's surrogate, which is a surrogate of the **simulator** itself: it
-  reproduces the simulator's outputs, so any objective can be computed from it.
 
 ## The problem
 
