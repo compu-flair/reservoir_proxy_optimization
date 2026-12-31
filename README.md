@@ -64,7 +64,7 @@ objective script instead.
 1. **Starting plan.** The case's initial guesses are run once (run 0).
 2. **Initial design.** A Dakota `sampling` study of 96 plans over the 80 controls, scaled to [0, 1]:
    `sample_type lhs` (Latin hypercube, `--sampler lhs`) or `random` (Monte Carlo, `--sampler mc`).
-   8 Flow runs at a time.
+   8 Flow runs at a time. 96 is a low-cost setting, not a recommendation: see [Best practices](#best-practices).
 3. **Proxy loop** (`surrogate_based_global`):
    - fit a Surfpack kriging proxy with a linear trend to all runs so far;
    - maximize NPV on the proxy with a genetic algorithm (`soga`: population 100, 5,000 proxy
@@ -110,10 +110,11 @@ Dakota stops before it runs a single Flow job, so this check needs neither Flow 
 `surrogate_based_global` searches the proxy with a genetic algorithm, which has no such limit. For the
 same reason its kriging fit uses `optimization_method = 'local'`: the default global fit also uses DIRECT.
 
-**`surrogate_based_global` vs `efficient_global`.** In short, `surrogate_based_global` is a plain
-"optimize the proxy, check the answer in Flow" loop. `efficient_global` is the more principled method,
-because the proxy's uncertainty decides where to look next. That's also why it would have been the
-better Dakota choice, if not for its 64-variable limit.
+**With 64 controls or fewer**, both methods run. `surrogate_based_global` simulates the plan with the best
+prediction; `efficient_global` also favours plans where the proxy is uncertain. On test functions with 5 to 10
+controls, the best prediction beat expected improvement in most cases
+([Rehbach et al., 2020](https://arxiv.org/abs/2001.02957)), so `surrogate_based_global` is a good default from
+5 controls on. For up to 3 controls, `efficient_global` is the better choice.
 
 ## Requirements
 
@@ -142,8 +143,8 @@ python report.py -c inputs/norne_well_rates/config.yml
 Options for `dakota_opt.py`:
 - `-c FILE` selects the problem's config (required, also for `report.py` and `ego_check.py`).
 - `--seed S` sets the seed for the design and the genetic algorithm (default 123).
-- `--n-initial N` sets the size of the initial design. Use at least 81: the kriging proxy with a linear
-  trend needs one more point than there are controls.
+- `--n-initial N` sets the size of the initial design. The minimum is 81 for Norne: the kriging proxy with a
+  linear trend needs one more point than there are controls. For how many to use, see [Best practices](#best-practices).
 - `--max-runs N` changes the safety cap.
 - `--tag NAME` names the run. The default is `<sampler>_s<seed>`, e.g. `lhs_s123`.
 - `--design-only` stops after the starting plan and the initial design.
@@ -174,6 +175,83 @@ that folder; it doesn't run anything.
 
 **Test without Flow.** `python dakota_opt.py -c inputs/norne_well_rates/config.yml --mock --n-initial 88 --max-runs 120` runs everything on a
 synthetic objective in a few minutes.
+
+## Best practices
+
+The commands use the Norne case. The numbers are starting values, not guarantees.
+
+### Before the first run
+
+- **Keep the number of controls low.** The runs needed for a good proxy grow with it. Start with long control
+  periods, and set realistic bounds.
+- **Start from the best plan you know.** The starting plan in the controls file is run first and is part of the
+  proxy's training data.
+- **Put the field limits in the objective.** A plan that breaks a pressure or capacity limit is useless even if
+  its NPV is high. Penalize it in the objective script.
+- **Repair invalid plans** (such as a well outside the active grid) in your forward model (`run_job`): move them
+  to the nearest valid plan and record the plan that was really run. Round ordered whole-number controls, such as
+  grid cells, there too. Controls without an order, such as well types, don't suit this proxy.
+
+### Initial design
+
+- **Use a Latin hypercube** (`--sampler lhs`). It spreads the values of every control evenly over its range.
+- **Plan about 10 runs per control**, the usual rule
+  ([Loeppky et al., 2009](https://www.asc.ohio-state.edu/statistics/comp_exp/jour.club/LoeppkySacksWelch_TNX2009.pdf)),
+  if you can afford it: about 800 for Norne. The rule was studied for up to 20 controls. Fewer can work, because the
+  loop keeps adding runs where the good plans are: a [study on the Egg model](https://arxiv.org/abs/2206.03127)
+  with 144 controls started from 200 runs. The default of 96 is close to the minimum.
+- **Keep runs for the proxy loop.** `max_flow_runs` includes the design, so raise it with a large design.
+- **Check the design before you go on.** Run it alone:
+
+  ```bash
+  python dakota_opt.py -c inputs/norne_well_rates/config.yml --sampler lhs --n-initial 800 --design-only --tag design
+  ```
+
+  The NPV printed for the starting plan must match the value you know for it. Then look for failed runs
+  (`nan` in `results/design/evaluations.csv`). If they are all in one part of the range, the proxy learns
+  nothing useful there: fix the cause first.
+
+### Proxy loop
+
+- **Run about 5 seeds from one design, at the same time.** The loop can get stuck near one good plan, and each
+  one runs only one Flow job at a time:
+
+  ```bash
+  for s in 123 124 125 126 127; do
+    python dakota_opt.py -c inputs/norne_well_rates/config.yml --seed $s --design-from design --max-runs 1500 &
+  done
+  wait
+  ```
+
+  If the best plans of the seeds differ much, the search has not converged.
+- **Compare predicted and simulated NPV** of the plans the proxy proposed. This shows the proxy's error where it
+  matters, near the good plans:
+
+  ```bash
+  cd results/lhs_s123/dakota_work
+  for n in $(seq 1 $(ls finaldatatruth*.dat | wc -l)); do     # iteration, predicted, simulated
+    echo "$n $(awk '{print -$NF}' finaldata$n.dat) $(awk '{print -$NF}' finaldatatruth$n.dat)"
+  done
+  ```
+
+  The difference should shrink. If it doesn't, the proxy isn't learning where it matters: use a larger design.
+  A simulated value of 0 is a failed run. Don't judge the proxy by its fit to its own training runs: kriging
+  passes through them.
+- **Time one proxy fit** on the machine that will run the searches before you estimate the duration. The fit time
+  grows quickly with the number of runs.
+- **On Linux, use OpenBLAS for large designs.** The `itis-dakota` package brings a slow linear algebra library.
+  With 1,029 plans and 96 controls, one fit took 6-7 minutes with it and 1.5 minutes with OpenBLAS (Ubuntu
+  package `libopenblas0-pthread`). Put the settings before the `python dakota_opt.py` command:
+
+  ```bash
+  X=/usr/lib/x86_64-linux-gnu/openblas-pthread
+  OPENBLAS_NUM_THREADS=3 LD_PRELOAD="$X/libblas.so.3 $X/liblapack.so.3" python dakota_opt.py ...
+  ```
+
+  Keep it away from the simulator: set `command: ["env", "-u", "LD_PRELOAD", "flow", "{deck}", "--output-dir=."]` in
+  the config. With your own `run_job`, unset `LD_PRELOAD` in that script instead. Choose the threads so that
+  seeds × threads fits the cores, with room for Flow.
+
 
 ## Outputs
 
